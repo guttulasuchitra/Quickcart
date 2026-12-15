@@ -1,69 +1,117 @@
 import {
   View,
   Text,
+  Image,
   StyleSheet,
+  Pressable,
 } from 'react-native';
 
-// Define the properties accepted by ProductCard
+import type { Product } from '../types/product';
+
 type ProductCardProps = {
-  productName: string;
-  price: number;
-  stockQuantity: number;
+  product: Product;
+  onAddToCart: (product: Product) => void;
 };
 
-// Create reusable ProductCard component
 export default function ProductCard({
-  productName,
-  price,
-  stockQuantity,
+  product,
+  onAddToCart,
 }: ProductCardProps) {
+  const outOfStock = product.stockQuantity <= 0;
 
   return (
     <View style={styles.card}>
 
+      {product.imageUrl ? (
+        <Image
+          source={{ uri: product.imageUrl }}
+          style={styles.productImage}
+          resizeMode="contain"
+        />
+      ) : (
+        <View style={styles.imagePlaceholder}>
+          <Text>No Image</Text>
+        </View>
+      )}
+
       <Text style={styles.productName}>
-        {productName}
+        {product.name}
       </Text>
 
       <Text style={styles.price}>
-        ₹{price.toFixed(2)}
+        ₹{product.price.toFixed(2)}
       </Text>
 
       <Text style={styles.stock}>
-        Stock Available: {stockQuantity}
+        {outOfStock
+          ? 'Out of Stock'
+          : `Available Stock: ${product.stockQuantity}`}
       </Text>
+
+      <Pressable
+        style={[
+          styles.button,
+          outOfStock && styles.disabledButton,
+        ]}
+        disabled={outOfStock}
+        onPress={() => onAddToCart(product)}
+      >
+        <Text style={styles.buttonText}>
+          {outOfStock ? 'Unavailable' : 'Add to Cart'}
+        </Text>
+      </Pressable>
 
     </View>
   );
 }
 
-// Component styling
 const styles = StyleSheet.create({
-
   card: {
-    backgroundColor: '#e0f2f1',
+    backgroundColor: '#ffffff',
     padding: 16,
     margin: 10,
-    borderRadius: 10,
+    borderRadius: 12,
     elevation: 3,
   },
-
+  productImage: {
+    width: '100%',
+    height: 150,
+  },
+  imagePlaceholder: {
+    height: 150,
+    backgroundColor: '#eeeeee',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   productName: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#00695c',
+    marginTop: 12,
+    color: '#333333',
   },
-
   price: {
     fontSize: 20,
-    marginTop: 10,
     fontWeight: 'bold',
+    marginTop: 8,
+    color: '#00695c',
   },
-
   stock: {
     fontSize: 14,
     marginTop: 8,
-    color: 'green',
+    color: '#555555',
   },
-
+  button: {
+    backgroundColor: '#00796b',
+    padding: 12,
+    marginTop: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  disabledButton: {
+    backgroundColor: '#999999',
+  },
+  buttonText: {
+    color: '#ffffff',
+    fontWeight: 'bold',
+  },
 });
