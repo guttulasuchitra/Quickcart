@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   View,
   Text,
@@ -10,21 +11,37 @@ import type { Product } from '../types/product';
 
 type ProductCardProps = {
   product: Product;
+  showAddToCart: boolean;
+  disabled?: boolean;
+  atLimit?: boolean;
   onAddToCart: (product: Product) => void;
 };
 
 export default function ProductCard({
   product,
   onAddToCart,
+  showAddToCart,
+  disabled,
+  atLimit,
 }: ProductCardProps) {
   const outOfStock = product.stockQuantity <= 0;
+  const blocked = Boolean(outOfStock || disabled || atLimit);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const photo = product.imageUrl?.trim();
+  const imageUri = photo && photo !== failedUrl
+    ? photo
+    : product.imageData
+      ? `data:image/png;base64,${product.imageData}`
+      : undefined;
 
   return (
     <View style={styles.card}>
 
-      {product.imageUrl ? (
+      {imageUri ? (
         <Image
-          source={{ uri: product.imageUrl }}
+          source={{ uri: imageUri }}
+          onError={() => { if (photo) setFailedUrl(photo); }}
+          accessibilityLabel={product.name}
           style={styles.productImage}
           resizeMode="contain"
         />
@@ -48,18 +65,22 @@ export default function ProductCard({
           : `Available Stock: ${product.stockQuantity}`}
       </Text>
 
-      <Pressable
-        style={[
-          styles.button,
-          outOfStock && styles.disabledButton,
-        ]}
-        disabled={outOfStock}
-        onPress={() => onAddToCart(product)}
-      >
-        <Text style={styles.buttonText}>
-          {outOfStock ? 'Unavailable' : 'Add to Cart'}
-        </Text>
-      </Pressable>
+      {showAddToCart && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: blocked }}
+          style={[
+            styles.button,
+            blocked && styles.disabledButton,
+          ]}
+          disabled={blocked}
+          onPress={() => onAddToCart(product)}
+        >
+          <Text style={styles.buttonText}>
+            {outOfStock ? 'Unavailable' : atLimit ? 'Stock limit reached' : 'Add to Cart'}
+          </Text>
+        </Pressable>
+      )}
 
     </View>
   );

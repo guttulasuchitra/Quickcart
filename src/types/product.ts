@@ -4,5 +4,6 @@ export type Product = {
   price: number;
   description: string;
   stockQuantity: number;
-  imageUrl?: string;
+  imageUrl?: string | null;
+  imageData?: string | null;
 };

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "434300224715",
+    "project_id": "quickcart-a6b54",
+    "storage_bucket": "quickcart-a6b54.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:434300224715:android:4af97342909d605f9ac74e",
+        "android_client_info": {
+          "package_name": "com.suchitraguttula.QuickCartRN"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDLJAEl7PvCPNNw4T6MVd0qT5L96V-9Y3I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
