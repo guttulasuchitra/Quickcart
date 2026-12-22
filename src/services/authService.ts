@@ -1,5 +1,6 @@
 import type { AuthResponse, LoginRequest } from "../types/auth";
 import { API_BASE_URL } from "./api";
+import { registerDevicePushToken } from "./pushTokenService";
 import { removeSession, saveToken, saveUser } from "./tokenService";
 
 export async function login(
@@ -45,6 +46,14 @@ export async function login(
     console.log("Session saved");
     console.log("User:", data.name);
     console.log("Role:", data.role);
+
+    if (data.role === "CUSTOMER") {
+      try {
+        await registerDevicePushToken();
+      } catch (pushError) {
+        console.log("Push token registration failed:", pushError);
+      }
+    }
 
     return data;
 
