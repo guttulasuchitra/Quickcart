@@ -86,4 +86,16 @@ public class ProductServiceImpl implements productService {
         }
         productRepository.delete(existingProduct);
     }
+
+    @Override
+    public List<Product> searchProducts(
+            String keyword,
+            Double maxPrice,
+            boolean availableOnly) {
+        return productRepository.searchProducts(
+                keyword,
+                maxPrice,
+                availableOnly
+        );
+    }
 }

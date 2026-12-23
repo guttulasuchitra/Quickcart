@@ -9,7 +9,9 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 
 import com.example.quickCart.Entity.OrderStatus;
+import com.example.quickCart.event.OrderStatusChangedEvent;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,18 +40,21 @@ public class OrderService {
     private final UserRepository userRepository;
     private final ProductRepository productRepository;
     private final EntityManager entityManager;
+    private final ApplicationEventPublisher eventPublisher;
 
     public OrderService(
             OrderRepository orderRepository,
             CartRepository cartRepository,
             UserRepository userRepository,
             ProductRepository productRepository,
-            EntityManager entityManager) {
+            EntityManager entityManager,
+            ApplicationEventPublisher eventPublisher) {
         this.orderRepository = orderRepository;
         this.cartRepository = cartRepository;
         this.userRepository = userRepository;
         this.productRepository = productRepository;
         this.entityManager = entityManager;
+        this.eventPublisher = eventPublisher;
     }
 
     // Find customer using authenticated email
@@ -255,6 +260,12 @@ public class OrderService {
         order.setStatus(newStatus);
 
         Order updatedOrder = orderRepository.save(order);
+
+        eventPublisher.publishEvent(
+                new OrderStatusChangedEvent(
+                        updatedOrder.getId(),
+                        updatedOrder.getUser().getId(),
+                        updatedOrder.getStatus()));
 
         return toOrderResponse(updatedOrder);
     }

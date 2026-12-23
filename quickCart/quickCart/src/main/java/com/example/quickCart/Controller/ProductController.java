@@ -25,6 +25,17 @@ public class ProductController {
         return productService.getAllProducts();
     }
 
+    @GetMapping("/search")
+    public List<Product> searchProducts(
+            @RequestParam String keyword,
+            @RequestParam(required = false) Double maxPrice,
+            @RequestParam(defaultValue = "true") boolean availableOnly) {
+        return productService.searchProducts(
+                keyword,
+                maxPrice,
+                availableOnly);
+    }
+
     // GET: http://localhost:8080/api/products/{id}
     @GetMapping("/{id}")
     public Product getProductById(@PathVariable Long id) {

@@ -10,4 +10,5 @@ public interface productService {
     Product createProduct(Product product);
     Product updateProduct(Long id, Product product);
     void deleteProduct(Long id);
+    List<Product> searchProducts(String keyword, Double maxPrice, boolean availableOnly);
 }
