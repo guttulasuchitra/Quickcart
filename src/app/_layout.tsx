@@ -156,6 +156,13 @@ export default function RootLayout() {
         </Stack.Protected>
         <Stack.Protected guard={Boolean(role)}>
           <Stack.Screen name="products" />
+          <Stack.Screen
+            name="chat"
+            options={{
+              title: "QuickCart AI Assistant",
+              headerShown: true,
+            }}
+          />
           <Stack.Screen name="profile" />
           <Stack.Screen name="analytics" options={{ title: "Analytics" }} />
           <Stack.Screen name="biometric-test" options={{ title: "Biometric Test" }} />

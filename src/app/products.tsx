@@ -117,6 +117,40 @@ export default function HomeScreen() {
             </Pressable>
           </View>
         )}
+      {user?.role === "CUSTOMER" && (
+        <Pressable
+          style={{
+            backgroundColor: "#00796b",
+            marginHorizontal: 12,
+            marginTop: 18,
+            padding: 16,
+            borderRadius: 10,
+          }}
+          onPress={() => router.push("/chat")}
+        >
+          <Text
+            style={{
+              color: "#ffffff",
+              fontSize: 17,
+              fontWeight: "bold",
+              textAlign: "center",
+            }}
+          >
+            🤖 Ask QuickCart AI
+          </Text>
+
+          <Text
+            style={{
+              color: "#e0f2f1",
+              fontSize: 13,
+              textAlign: "center",
+              marginTop: 5,
+            }}
+          >
+            Find products, compare prices and check availability
+          </Text>
+        </Pressable>
+      )}
       <Text style={styles.sectionHeading}>Product Catalogue</Text>
 
       {loading ? (
