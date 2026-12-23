@@ -1,6 +1,14 @@
 import WorkflowGuide from "../components/WorkflowGuide";
 import { router } from "expo-router";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import ProductCard from "../components/ProductCard";
 import { useShop } from "../hooks/useShop";
 import { addCartItem, getCart } from "../services/cartService";
@@ -8,221 +16,476 @@ import type { Product } from "../types/product";
 
 export default function HomeScreen() {
   const {
-    role, cart, cartError, loadingCart, cartActionLoading, changeCart,
-    products, loading, error, user, loggingOut, handleLogout,
+    role,
+    cart,
+    cartError,
+    loadingCart,
+    cartActionLoading,
+    changeCart,
+    products,
+    loading,
+    error,
+    user,
+    loggingOut,
+    handleLogout,
   } = useShop();
+
   const cartItems = cart?.items ?? [];
 
   function handleAddToCart(product: Product) {
-    if (role !== "CUSTOMER") return;
+    if (role !== "CUSTOMER") {
+      return;
+    }
     return changeCart(() => addCartItem({ productId: product.id, quantity: 1 }));
   }
 
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.heading}>QuickCart</Text>
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Top App Bar */}
+        <View style={styles.header}>
+          <View style={styles.brandBlock}>
+            <Text style={styles.brandTitle}>QuickCart</Text>
+            <Text style={styles.welcomeText} numberOfLines={1}>
+              Welcome, {user?.name ?? "Shopper"}
+            </Text>
+          </View>
 
-          <Text style={{ color: "#555555", marginTop: 4 }}>
-            Welcome, {user?.name ?? "Customer"}
-          </Text>
+          <View style={styles.headerRight}>
+            {role === "CUSTOMER" && (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.cartPill,
+                  pressed && styles.pressedOpacity,
+                ]}
+                onPress={() => router.push("/cart")}
+                accessibilityRole="button"
+              >
+                <Text style={styles.cartPillText}>
+                  🛒 {cart?.totalItems ?? "…"}
+                </Text>
+              </Pressable>
+            )}
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.logoutBtn,
+                loggingOut && styles.disabledBtn,
+                pressed && styles.pressedOpacity,
+              ]}
+              onPress={handleLogout}
+              disabled={loggingOut}
+              accessibilityRole="button"
+            >
+              <Text style={styles.logoutText}>
+                {loggingOut ? "…" : "Logout"}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
-        <View style={{ alignItems: "flex-end" }}>
-          {role === "ADMIN" && <Pressable accessibilityRole="button" onPress={() => router.push("/profile")}><Text style={styles.ordersLink}>My Profile</Text></Pressable>}
+        {/* Horizontal Quick Navigation Pills */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.quickNavRow}
+        >
           {role === "CUSTOMER" && (
             <>
               <Pressable
-                accessibilityRole="button"
-                disabled={cartActionLoading || loggingOut}
-                onPress={() => router.push("/cart")}
-                hitSlop={6}
-              >
-                <Text style={styles.cartCount}>Cart: {cart?.totalItems ?? "…"} 🛒</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                disabled={loggingOut || cartActionLoading}
+                style={styles.navChip}
                 onPress={() => router.push("/orders")}
+                accessibilityRole="button"
               >
-                <Text style={styles.ordersLink}>My Orders 📦</Text>
+                <Text style={styles.navChipText}>📦 My Orders</Text>
+              </Pressable>
+              <Pressable
+                style={styles.navChip}
+                onPress={() => router.push("/addresses")}
+                accessibilityRole="button"
+              >
+                <Text style={styles.navChipText}>📍 Addresses</Text>
               </Pressable>
             </>
           )}
+
           {role === "ADMIN" && (
             <>
-              <Pressable accessibilityRole="button" onPress={() => router.push("/admin-orders")}>
-                <Text style={styles.ordersLink}>Admin Orders ⚙️</Text>
+              <Pressable
+                style={styles.navChip}
+                onPress={() => router.push("/admin-orders")}
+                accessibilityRole="button"
+              >
+                <Text style={styles.navChipText}>📋 Admin Orders</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => router.push("/admin-products")}>
-                <Text style={styles.ordersLink}>Manage Products 🛍️</Text>
+              <Pressable
+                style={styles.navChip}
+                onPress={() => router.push("/admin-products")}
+                accessibilityRole="button"
+              >
+                <Text style={styles.navChipText}>🏷️ Products</Text>
               </Pressable>
             </>
           )}
+
           <Pressable
+            style={styles.navChip}
+            onPress={() => router.push("/profile")}
             accessibilityRole="button"
-            disabled={loggingOut || cartActionLoading}
+          >
+            <Text style={styles.navChipText}>👤 Profile</Text>
+          </Pressable>
+          <Pressable
+            style={styles.navChip}
             onPress={() => router.push("/analytics")}
+            accessibilityRole="button"
           >
-            <Text style={styles.ordersLink}>Analytics 📊</Text>
+            <Text style={styles.navChipText}>📊 Analytics</Text>
           </Pressable>
           <Pressable
-            accessibilityRole="button"
-            disabled={loggingOut || cartActionLoading}
+            style={styles.navChip}
             onPress={() => router.push("/biometric-test")}
+            accessibilityRole="button"
           >
-            <Text style={styles.ordersLink}>Test Biometrics 🔐</Text>
+            <Text style={styles.navChipText}>🔐 Biometrics</Text>
           </Pressable>
           <Pressable
-            accessibilityRole="button"
-            disabled={loggingOut || cartActionLoading}
+            style={styles.navChip}
             onPress={() => router.push("/notification-test")}
-            hitSlop={8}
-          >
-            <Text style={styles.ordersLink}>Test Notifications 🔔</Text>
-          </Pressable>
-          <Pressable
             accessibilityRole="button"
-            disabled={loggingOut || cartActionLoading}
-            onPress={handleLogout}
-            style={styles.logoutButton}
           >
-            <Text style={styles.buttonText}>Logout</Text>
+            <Text style={styles.navChipText}>🔔 Notifications</Text>
           </Pressable>
-        </View>
-      </View>
+        </ScrollView>
 
-      {__DEV__ && <WorkflowGuide />}
+        {__DEV__ && (
+          <View style={styles.devGuideWrap}>
+            <WorkflowGuide />
+          </View>
+        )}
 
-      {role === "CUSTOMER" && (
-        <View style={styles.profileAddressRow}>
-          <Pressable accessibilityRole="button" style={styles.navLinkButton}
-            disabled={loggingOut || cartActionLoading} onPress={() => router.push("/profile")}>
-            <Text style={styles.ordersLink}>My Profile 👤</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" style={styles.navLinkButton}
-            disabled={loggingOut || cartActionLoading} onPress={() => router.push("/addresses")}>
-            <Text style={styles.ordersLink}>My Addresses 📍</Text>
-          </Pressable>
-        </View>
-      )}
-
-        {role === "CUSTOMER" && cartError && (
-          <View style={{ padding: 16 }}>
-            <Text accessibilityRole="alert" style={{ color: "#b91c1c" }}>{cartError}</Text>
-            <Pressable accessibilityRole="button" onPress={() => changeCart(getCart)}>
-              <Text style={styles.cartCount}>Refresh cart</Text>
+        {/* Cart Error Banner */}
+        {cartError && (
+          <View style={styles.alertBox}>
+            <Text style={styles.alertText}>{cartError}</Text>
+            <Pressable
+              style={styles.refreshBtn}
+              onPress={() => changeCart(() => getCart())}
+              accessibilityRole="button"
+            >
+              <Text style={styles.refreshBtnText}>Refresh Cart</Text>
             </Pressable>
           </View>
         )}
-      {user?.role === "CUSTOMER" && (
-        <Pressable
-          style={{
-            backgroundColor: "#00796b",
-            marginHorizontal: 12,
-            marginTop: 18,
-            padding: 16,
-            borderRadius: 10,
-          }}
-          onPress={() => router.push("/chat")}
-        >
-          <Text
-            style={{
-              color: "#ffffff",
-              fontSize: 17,
-              fontWeight: "bold",
-              textAlign: "center",
-            }}
+
+        {/* QuickCart AI Assistant Banner */}
+        {user?.role === "CUSTOMER" && (
+          <Pressable
+            style={({ pressed }) => [
+              styles.aiBanner,
+              pressed && styles.pressedOpacity,
+            ]}
+            onPress={() => router.push("/chat")}
+            accessibilityRole="button"
           >
-            🤖 Ask QuickCart AI
-          </Text>
+            <View style={styles.aiIconBadge}>
+              <Text style={styles.aiIconText}>🤖</Text>
+            </View>
+            <View style={styles.aiTextCol}>
+              <Text style={styles.aiTitle}>Ask QuickCart AI</Text>
+              <Text style={styles.aiSubtitle}>
+                Find products, compare prices & check stock
+              </Text>
+            </View>
+            <Text style={styles.aiArrow}>→</Text>
+          </Pressable>
+        )}
 
-          <Text
-            style={{
-              color: "#e0f2f1",
-              fontSize: 13,
-              textAlign: "center",
-              marginTop: 5,
-            }}
-          >
-            Find products, compare prices and check availability
-          </Text>
-        </Pressable>
-      )}
-      <Text style={styles.sectionHeading}>Product Catalogue</Text>
+        {/* Product Catalogue Section */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Product Catalogue</Text>
+          {!loading && !error && (
+            <View style={styles.countBadge}>
+              <Text style={styles.countBadgeText}>
+                {products.length} {products.length === 1 ? "item" : "items"}
+              </Text>
+            </View>
+          )}
+        </View>
 
-      {loading ? (
-        <Text style={styles.emptyCart}>Loading products...</Text>
-      ) : error ? (
-        <Text style={{ color: "red", padding: 16 }}>{error}</Text>
-      ) : products.length === 0 ? (
-        <Text style={styles.emptyCart}>No products available.</Text>
-      ) : (
-        products.map((product) => (
-          <ProductCard
-            key={product.id}
-            product={product}
-            disabled={loadingCart || !cart || cartActionLoading || loggingOut}
-            atLimit={cartItems.some(item =>
-              item.productId === product.id && item.quantity >= product.stockQuantity
-            )}
-            showAddToCart={role === "CUSTOMER"}
-            onAddToCart={handleAddToCart}
-          />
-        ))
-      )}
+        <View style={styles.catalogueWrap}>
+          {loading && (
+            <View style={styles.stateCard}>
+              <ActivityIndicator size="small" color="#0f766e" />
+              <Text style={styles.stateText}>Loading products…</Text>
+            </View>
+          )}
 
-    </ScrollView>
+          {error && (
+            <View style={[styles.stateCard, styles.errorCard]}>
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          )}
+
+          {!loading && !error && products.length === 0 && (
+            <View style={styles.stateCard}>
+              <Text style={styles.stateText}>No products available yet.</Text>
+            </View>
+          )}
+
+          {!loading &&
+            !error &&
+            products.map((product) => {
+              const inCart =
+                cartItems.find((item) => item.productId === product.id)
+                  ?.quantity ?? 0;
+
+              return (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  showAddToCart={role === "CUSTOMER"}
+                  disabled={loadingCart || cartActionLoading}
+                  atLimit={inCart >= product.stockQuantity}
+                  onAddToCart={handleAddToCart}
+                />
+              );
+            })}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: "#f8fafc",
+  },
   container: {
     flex: 1,
-    backgroundColor: "#f5f5f5",
+    backgroundColor: "#f8fafc",
   },
-  profileAddressRow: { flexDirection: "row", backgroundColor: "white", paddingHorizontal: 8 },
-  navLinkButton: { flex: 1, minHeight: 48, alignItems: "center", paddingBottom: 10 },
+  scrollContent: {
+    paddingBottom: 32,
+  },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 14,
     backgroundColor: "#ffffff",
+    borderBottomWidth: 1,
+    borderBottomColor: "#e2e8f0",
   },
-  heading: {
-    fontSize: 24,
-    fontWeight: "bold",
-    color: "#00695c",
+  brandBlock: {
+    flex: 1,
+    paddingRight: 12,
   },
-  cartCount: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#00796b",
+  brandTitle: {
+    fontSize: 22,
+    fontWeight: "800",
+    color: "#0f766e",
+    letterSpacing: -0.3,
   },
-  ordersLink: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#00796b",
-    marginTop: 8,
+  welcomeText: {
+    fontSize: 13,
+    color: "#64748b",
+    marginTop: 2,
+    fontWeight: "500",
   },
-  logoutButton: {
-    backgroundColor: "#d32f2f",
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  cartPill: {
+    backgroundColor: "#ecfdf5",
+    borderWidth: 1,
+    borderColor: "#a7f3d0",
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 6,
-    marginTop: 8,
+    paddingVertical: 8,
+    borderRadius: 999,
   },
-  sectionHeading: {
+  cartPillText: {
+    color: "#065f46",
+    fontWeight: "700",
+    fontSize: 13,
+  },
+  logoutBtn: {
+    backgroundColor: "#fef2f2",
+    borderWidth: 1,
+    borderColor: "#fecaca",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  logoutText: {
+    color: "#b91c1c",
+    fontWeight: "700",
+    fontSize: 13,
+  },
+  disabledBtn: {
+    opacity: 0.55,
+  },
+  pressedOpacity: {
+    opacity: 0.8,
+  },
+  quickNavRow: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  navChip: {
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    shadowColor: "#0f172a",
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  navChipText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#334155",
+  },
+  devGuideWrap: {
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  alertBox: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    backgroundColor: "#fef2f2",
+    borderWidth: 1,
+    borderColor: "#fecaca",
+    borderRadius: 12,
+    padding: 12,
+  },
+  alertText: {
+    color: "#991b1b",
+    fontSize: 13,
+    fontWeight: "500",
+    marginBottom: 8,
+  },
+  refreshBtn: {
+    alignSelf: "flex-start",
+    backgroundColor: "#dc2626",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  refreshBtnText: {
+    color: "#ffffff",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  aiBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginHorizontal: 16,
+    marginBottom: 18,
+    backgroundColor: "#0f766e",
+    borderRadius: 16,
+    padding: 14,
+    shadowColor: "#0f766e",
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  aiIconBadge: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: "rgba(255, 255, 255, 0.16)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  aiIconText: {
     fontSize: 20,
-    fontWeight: "bold",
-    margin: 12,
   },
-  emptyCart: {
-    padding: 16,
-    color: "#777777",
+  aiTextCol: {
+    flex: 1,
   },
-  buttonText: { color: "#ffffff", fontWeight: "bold" },
+  aiTitle: {
+    color: "#ffffff",
+    fontSize: 16,
+    fontWeight: "700",
+  },
+  aiSubtitle: {
+    color: "#ccfbf1",
+    fontSize: 12,
+    marginTop: 2,
+  },
+  aiArrow: {
+    color: "#ffffff",
+    fontSize: 18,
+    fontWeight: "700",
+    marginLeft: 8,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: "#0f172a",
+    letterSpacing: -0.2,
+  },
+  countBadge: {
+    backgroundColor: "#e2e8f0",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  countBadgeText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#475569",
+  },
+  catalogueWrap: {
+    paddingHorizontal: 16,
+  },
+  stateCard: {
+    backgroundColor: "#ffffff",
+    borderRadius: 14,
+    padding: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderColor: "#e2e8f0",
+  },
+  errorCard: {
+    backgroundColor: "#fef2f2",
+    borderColor: "#fecaca",
+  },
+  stateText: {
+    color: "#64748b",
+    fontSize: 14,
+    fontWeight: "500",
+  },
+  errorText: {
+    color: "#b91c1c",
+    fontSize: 14,
+    fontWeight: "600",
+    textAlign: "center",
+  },
 });

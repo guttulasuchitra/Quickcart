@@ -1,4 +1,6 @@
 export type OrderStatus =
+  | "PENDING_PAYMENT"
+  | "PAYMENT_FAILED"
   | "PLACED"
   | "CONFIRMED"
   | "SHIPPED"

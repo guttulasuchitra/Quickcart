@@ -1,8 +1,11 @@
-import { useState } from "react";
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import RazorpayCheckout from "react-native-razorpay";
 import { useShop } from "../hooks/useShop";
-import { removeCartItem, updateCartItem } from "../services/cartService";
+import { getCart, removeCartItem, updateCartItem } from "../services/cartService";
+import { placeOrder } from "../services/orderService";
+import { createPaymentOrder, verifyPayment } from "../services/paymentService";
 import type { CartItemResponse } from "../types/cartApi";
 
 function continueShopping() {
@@ -12,12 +15,72 @@ function continueShopping() {
 
 export default function CartScreen() {
   const {
-    cart, products, loading: loadingProducts, loadingCart, cartError,
+    cart, products, user, loading: loadingProducts, loadingCart, cartError,
     cartActionLoading: actionLoading, changeCart, error: productError,
   } = useShop();
-  const [checkoutNotice, setCheckoutNotice] = useState(false);
+  const [checkingOut, setCheckingOut] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const checkingOutRef = useRef(false);
   const loading = loadingCart || loadingProducts;
   const error = cartError ?? productError;
+
+  async function handleCheckout() {
+    if (checkingOutRef.current) return;
+    if (Platform.OS === "web") {
+      setCheckoutError("Razorpay Checkout is only available on Android/iOS.");
+      return;
+    }
+
+    checkingOutRef.current = true;
+    setCheckingOut(true);
+    setCheckoutError(null);
+
+    try {
+      const orderRes = await placeOrder();
+      const payOrder = await createPaymentOrder(orderRes.order.orderId);
+
+      const paymentData = await RazorpayCheckout.open({
+        description: `QuickCart Order #${payOrder.orderId}`,
+        currency: payOrder.currency,
+        key: payOrder.razorpayKeyId,
+        amount: payOrder.amount,
+        name: "QuickCart",
+        order_id: payOrder.razorpayOrderId,
+        prefill: {
+          email: user?.email ?? "",
+          name: user?.name ?? "",
+        },
+        theme: { color: "#00796b" },
+      });
+
+      const verification = await verifyPayment({
+        paymentId: payOrder.paymentId,
+        razorpayOrderId: paymentData.razorpay_order_id,
+        razorpayPaymentId: paymentData.razorpay_payment_id,
+        razorpaySignature: paymentData.razorpay_signature,
+      });
+
+      await changeCart(getCart);
+      Alert.alert("Payment Successful", verification.message);
+      router.replace({
+        pathname: "/order-details",
+        params: { orderId: String(verification.orderId) },
+      });
+    } catch (err: unknown) {
+      console.log("[PAYMENT] Checkout error:", err);
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err !== null && "description" in err
+            ? String((err as { description: unknown }).description)
+            : "Payment was cancelled or failed.";
+      setCheckoutError(message);
+      Alert.alert("Payment Error", message);
+    } finally {
+      checkingOutRef.current = false;
+      setCheckingOut(false);
+    }
+  }
 
   function increaseQuantity(item: CartItemResponse) {
     return changeCart(() => updateCartItem(item.itemId, { quantity: item.quantity + 1 }));
@@ -198,17 +261,24 @@ export default function CartScreen() {
               </View>
 
               <Pressable accessibilityRole="button"
-                style={styles.checkoutButton}
-                disabled={actionLoading}
-                onPress={() => setCheckoutNotice(true)}
+                style={[
+                  styles.checkoutButton,
+                  (actionLoading || checkingOut) && styles.disabledButton,
+                ]}
+                disabled={actionLoading || checkingOut}
+                onPress={handleCheckout}
               >
-                <Text style={styles.buttonText}>
-                  Proceed to Checkout
-                </Text>
+                {checkingOut ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <Text style={styles.buttonText}>
+                    Proceed to Checkout
+                  </Text>
+                )}
               </Pressable>
-              {checkoutNotice && (
-                <Text accessibilityRole="alert" style={styles.message}>
-                  Checkout is coming soon. No order has been placed.
+              {checkoutError && (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {checkoutError}
                 </Text>
               )}
             </View>

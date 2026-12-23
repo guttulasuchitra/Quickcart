@@ -30,6 +30,10 @@ public class Order {
     @Column(nullable = false)
     private OrderStatus status;
 
+    // Indicates whether inventory has been deducted for this order
+    @Column(nullable = false)
+    private boolean inventoryDeducted = false;
+
     // One order can contain multiple order items
     @OneToMany(
         mappedBy = "order",
@@ -46,7 +50,7 @@ public class Order {
     public Order(User user) {
         this.user = user;
         this.orderDate = LocalDateTime.now();
-        this.status = OrderStatus.PLACED;
+        this.status = OrderStatus.PENDING_PAYMENT;
         this.totalAmount = BigDecimal.ZERO;
     }
 
@@ -102,5 +106,13 @@ public class Order {
 
     public List<OrderItem> getItems() {
         return items;
+    }
+
+    public boolean isInventoryDeducted() {
+        return inventoryDeducted;
+    }
+
+    public void setInventoryDeducted(boolean inventoryDeducted) {
+        this.inventoryDeducted = inventoryDeducted;
     }
 }

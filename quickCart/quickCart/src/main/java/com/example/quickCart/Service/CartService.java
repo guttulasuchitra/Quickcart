@@ -9,11 +9,13 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.example.quickCart.Entity.Cart;
 import com.example.quickCart.Entity.CartItem;
+import com.example.quickCart.Entity.OrderStatus;
 import com.example.quickCart.Entity.Product;
 import com.example.quickCart.Entity.Role;
 import com.example.quickCart.Entity.User;
 import com.example.quickCart.Repository.CartItemRepository;
 import com.example.quickCart.Repository.CartRepository;
+import com.example.quickCart.Repository.OrderRepository;
 import com.example.quickCart.Repository.ProductRepository;
 import com.example.quickCart.Repository.UserRepository;
 import com.example.quickCart.dto.CartItemResponse;
@@ -27,17 +29,20 @@ public class CartService {
     private final CartItemRepository cartItemRepository;
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
+    private final OrderRepository orderRepository;
 
     public CartService(
             CartRepository cartRepository,
             CartItemRepository cartItemRepository,
             ProductRepository productRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            OrderRepository orderRepository) {
 
         this.cartRepository = cartRepository;
         this.cartItemRepository = cartItemRepository;
         this.productRepository = productRepository;
         this.userRepository = userRepository;
+        this.orderRepository = orderRepository;
     }
 
     // Find customer using authenticated email
@@ -62,6 +67,32 @@ public class CartService {
         return cartRepository.findByUserId(user.getId())
                 .orElseGet(() ->
                         cartRepository.save(new Cart(user)));
+    }
+
+    // Retrieve locked cart and prevent modifications during pending payment
+    private Cart getCartForModification(User user) {
+        getOrCreateCart(user);
+
+        Cart cart = cartRepository.findByUserIdForUpdate(user.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Shopping cart not found"));
+
+        boolean pendingOrderExists = orderRepository
+                .findFirstByUserIdAndStatusInOrderByOrderDateDesc(
+                        user.getId(),
+                        List.of(
+                                OrderStatus.PENDING_PAYMENT,
+                                OrderStatus.PAYMENT_FAILED))
+                .isPresent();
+
+        if (pendingOrderExists) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Your cart cannot be modified while payment is pending");
+        }
+
+        return cart;
     }
 
     // Convert Cart entity into CartResponse DTO
@@ -128,7 +159,7 @@ public class CartService {
         }
 
         User user = getCustomer(email);
-        Cart cart = getOrCreateCart(user);
+        Cart cart = getCartForModification(user);
 
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -175,7 +206,7 @@ public class CartService {
         }
 
         User user = getCustomer(email);
-        Cart cart = getOrCreateCart(user);
+        Cart cart = getCartForModification(user);
 
         CartItem item = cartItemRepository
                 .findByIdAndCartId(itemId, cart.getId())
@@ -196,7 +227,7 @@ public class CartService {
             Long itemId) {
 
         User user = getCustomer(email);
-        Cart cart = getOrCreateCart(user);
+        Cart cart = getCartForModification(user);
 
         CartItem item = cartItemRepository
                 .findByIdAndCartId(itemId, cart.getId())
@@ -213,7 +244,7 @@ public class CartService {
     public CartResponse clearCart(String email) {
 
         User user = getCustomer(email);
-        Cart cart = getOrCreateCart(user);
+        Cart cart = getCartForModification(user);
 
         cart.getItems().clear();
 

@@ -97,6 +97,18 @@
 			<artifactId>openai-java</artifactId>
 			<version>5.10.0</version>
 		</dependency>
+		<!-- Razorpay Java SDK -->
+		<dependency>
+			<groupId>com.razorpay</groupId>
+			<artifactId>razorpay-java</artifactId>
+			<version>1.4.10</version>
+		</dependency>
+		<!-- Compatible OkHttp version for Razorpay and OpenAI SDK -->
+		<dependency>
+			<groupId>com.squareup.okhttp3</groupId>
+			<artifactId>okhttp</artifactId>
+			<version>4.12.0</version>
+		</dependency>
 	</dependencies>
 
 	<build>

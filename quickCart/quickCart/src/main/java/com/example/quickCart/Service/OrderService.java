@@ -98,8 +98,8 @@ public class OrderService {
         // Step 1: Identify authenticated customer
         User user = getCustomer(email);
 
-        // Step 2: Retrieve customer's cart
-        Cart cart = cartRepository.findByUserId(user.getId())
+        // Step 2: Retrieve locked customer's cart
+        Cart cart = cartRepository.findByUserIdForUpdate(user.getId())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Shopping cart not found"));
@@ -109,6 +109,19 @@ public class OrderService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Cannot place an order with an empty cart");
+        }
+
+        // Step 3A: Check for an existing order awaiting payment or payment retry
+        Order existingOrder = orderRepository
+                .findFirstByUserIdAndStatusInOrderByOrderDateDesc(
+                        user.getId(),
+                        List.of(
+                                OrderStatus.PENDING_PAYMENT,
+                                OrderStatus.PAYMENT_FAILED))
+                .orElse(null);
+
+        if (existingOrder != null) {
+            return toOrderResponse(existingOrder);
         }
 
         // Step 4: Create a new order
@@ -136,7 +149,8 @@ public class OrderService {
                                 + ", Requested: " + quantity);
             }
 
-            product.setStockQuantity(product.getStockQuantity() - quantity);
+            // DO NOT deduct stock here.
+            // Inventory will be deducted after successful payment verification.
 
             BigDecimal unitPrice = BigDecimal.valueOf(product.getPrice());
             OrderItem orderItem = new OrderItem(
@@ -151,14 +165,12 @@ public class OrderService {
         // Step 6: Calculate order total
         order.calculateTotal();
 
-        // Step 7: Save order and order items
+        // Step 7: Save pending-payment order and order items
         Order savedOrder = orderRepository.save(order);
 
-        // Step 8: Clear customer's cart
-        cart.getItems().clear();
-        cartRepository.save(cart);
+        // Do not clear the cart yet; it will be cleared after payment verification.
 
-        // Step 9: Convert saved entity into response DTO
+        // Step 8: Convert saved entity into response DTO
         return toOrderResponse(savedOrder);
     }
 
@@ -230,6 +242,15 @@ public class OrderService {
 
         OrderStatus currentStatus = order.getStatus();
 
+        // Payment confirmation must happen only through
+        // the verified payment-processing workflow.
+        if (currentStatus == OrderStatus.PENDING_PAYMENT
+                && newStatus == OrderStatus.CONFIRMED) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Pending payment orders can only be confirmed after payment verification");
+        }
+
         if (!isValidTransition(currentStatus, newStatus)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -237,8 +258,8 @@ public class OrderService {
                             + currentStatus + " -> " + newStatus);
         }
 
-        // Restore inventory when an order is cancelled
-        if (newStatus == OrderStatus.CANCELLED) {
+        // Restore inventory when a committed order is cancelled
+        if (newStatus == OrderStatus.CANCELLED && order.isInventoryDeducted()) {
             List<OrderItem> orderedItems = order.getItems().stream()
                     .sorted(Comparator.comparing(OrderItem::getProductId))
                     .toList();
@@ -255,6 +276,7 @@ public class OrderService {
 
                 product.setStockQuantity(product.getStockQuantity() + item.getQuantity());
             }
+            order.setInventoryDeducted(false);
         }
 
         order.setStatus(newStatus);
@@ -276,6 +298,15 @@ public class OrderService {
             OrderStatus next) {
 
         return switch (current) {
+            case PENDING_PAYMENT ->
+                    next == OrderStatus.PAYMENT_FAILED
+                            || next == OrderStatus.CONFIRMED
+                            || next == OrderStatus.CANCELLED;
+
+            case PAYMENT_FAILED ->
+                    next == OrderStatus.PENDING_PAYMENT
+                            || next == OrderStatus.CANCELLED;
+
             case PLACED ->
                     Set.of(
                             OrderStatus.CONFIRMED,
